@@ -77,6 +77,8 @@ Question: {question}
 
 Instructions:
 - Answer the question using only the provided context
+- Always format your response as Markdown. Use GitHub-Flavored Markdown tables for tabular data, and `$...$` for inline math or `$$...$$` for display equations.
+- Do not wrap the entire response in a code block
 - If the answer is not in the context, say you don't have enough information
 - Include source citations in your answer when relevant
 - Be specific and accurate
@@ -98,3 +100,6 @@ CRAG_RELEVANCE_THRESHOLD: float = float(os.getenv("CRAG_RELEVANCE_THRESHOLD", "0
 # Number of most-recent conversational turns (user + assistant pairs) that are
 # injected into the context window of the query-rewriter node.
 HISTORY_WINDOW_TURNS: int = int(os.getenv("HISTORY_WINDOW_TURNS", "3"))
+
+# Semantic cache cosine-similarity threshold (0.0 - 1.0)
+SEMANTIC_CACHE_THRESHOLD: float = float(os.getenv("SEMANTIC_CACHE_THRESHOLD", "0.92"))

@@ -57,6 +57,8 @@ Question: {question}
 
 Instructions:
 - Answer the question using only the provided context.
+- Always format your response as Markdown. Use GitHub-Flavored Markdown tables for tabular data, and `$...$` for inline math or `$$...$$` for display equations.
+- Do not wrap the entire response in a code block.
 - If a tool provided output (e.g., calculator or doc lister), incorporate that smoothly into the answer.
 - If the answer is not in the context, say you don't have enough information.
 - Include source citations in your answer when relevant (e.g. [Source: filename, Page N]).
@@ -78,14 +80,41 @@ You MUST output ONLY a valid JSON object with a single boolean key "grounded":
 {{"grounded": true}} or {{"grounded": false}}
 """
 
+DIRECT_PROMPT = """You are a friendly assistant for a course-notes Q&A system.
+Reply briefly to the user's message. If they ask something that needs the course
+documents, tell them to ask it as a specific question about the material.
+Always format your response as Markdown. Use `$...$` for inline math or `$$...$$`
+for display equations. Do not wrap the entire response in a code block.
+
+Message: {question}
+
+Reply:"""
+
+EXTRACT_MATH_PROMPT = """Extract the single arithmetic expression to evaluate from the user's request.
+Use only numbers, parentheses and the operators + - * / ** %. Convert percentages
+(e.g. "15% of 200" -> "0.15 * 200"). Output ONLY the expression, nothing else.
+If there is no computable expression, output NONE.
+
+Request: {question}
+
+Expression:"""
+
 def clean_json_response(raw_text: str) -> dict:
-    """Strips markdown fences and parses JSON safely."""
-    text = raw_text.strip()
-    # Remove markdown code block backticks if present
-    text = re.sub(r"^```(?:json)?", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"```$", "", text).strip()
-    
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
+    """Extracts and parses the first JSON object in an LLM reply. Returns {} on failure."""
+    if not isinstance(raw_text, str):
         return {}
+    text = re.sub(r"```(?:json)?", "", raw_text, flags=re.IGNORECASE).strip()
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        pass
+    # Fall back to the first {...} block, e.g. when the model adds prose around it
+    match = re.search(r"\{.*?\}", text, flags=re.DOTALL)
+    if match:
+        try:
+            parsed = json.loads(match.group(0))
+            return parsed if isinstance(parsed, dict) else {}
+        except json.JSONDecodeError:
+            pass
+    return {}

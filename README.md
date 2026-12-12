@@ -18,117 +18,63 @@ An **Agentic RAG** system for querying your personal notes and documents — wit
 ---
 
 ## System Architecture
+![alt text](docs/intellidocs-comprehensive-agentic-rag.png)
 
+### Chat request flow
 ```mermaid
+flowchart TB
+    User(["User"]) --> UI["React + Vite chat UI"]
+    UI <-->|"POST /chat/stream; SSE steps, done, errors"| API["FastAPI"]
+
+    API --> Ensure["Create or update session"]
+    Ensure --> Greeting{"Greeting?"}
+    Greeting -->|Yes| GreetingReply["Save greeting messages<br/>return SSE done"]
+    Greeting -->|No| QueryEmbedding["Create query embedding<br/>(best effort)"]
+    QueryEmbedding --> Cache{"Redis semantic match?"}
+    Cache -->|Hit| CachedReply["Return cache-hit step + answer"]
+    Cache -->|Miss| History["Read recent history from SQLite"]
+    History --> RunAgent["Run per-session LangGraph"]
+    RunAgent --> Persist["Save messages to SQLite<br/>cache answer in Redis if embedding exists"]
+```
+
+### LangGraph execution
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 60, "rankSpacing": 75, "curve": "basis"}}}%%
+flowchart TB
+    Start(["Cache miss; recent history loaded"]) --> Rewrite["Rewrite query when history exists"]
+    Rewrite --> Router{"Route intent"}
+    Router -->|search| Search["Search current session collection<br/>top-K retrieval + reranking"]
+    Router -->|calculate| Calculate["Calculate<br/>simpleeval + LLM extraction fallback"]
+    Router -->|list_docs| ListDocs["List current session documents"]
+    Router -->|direct| Direct["Answer directly with LLM"]
+
+    Search --> Grade{"Relevant chunks?"}
+    Grade -->|Low relevance; retries remain| Reformulate["Reformulate query"]
+    Reformulate --> Search
+    Grade -->|Relevant or retry limit reached| Generate["Generate answer from context"]
+    Generate --> Guard{"Grounded answer?"}
+    Guard -->|Not grounded; retries remain| Generate
+    Guard -->|Grounded or retry limit reached| AgentResult(["Answer + sources"])
+
+    Calculate --> AgentResult
+    ListDocs --> AgentResult
+    Direct --> AgentResult
+    AgentResult --> Persist["Save messages to SQLite<br/>cache in Redis if embedding exists"]
+```
+
+### Session storage and uploads
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 60, "rankSpacing": 75, "curve": "basis"}}}%%
 flowchart LR
-    subgraph Client_Layer["Client Layer"]
-        User(["User"])
-        Frontend["Web Frontend: React 18 + Vite"]
-    end
+    UI["React + Vite"] -->|Upload to session| Upload["FastAPI upload endpoint"]
+    Upload --> Extract["Extract document text<br/>PDF: PyMuPDF; other files: UTF-8"]
+    Extract --> Split["Split into text chunks"]
+    Split --> Embed["all-MiniLM-L6-v2 embeddings"]
+    Embed -->|Add vectors| Chroma[("Persistent ChromaDB<br/>one collection per session")]
 
-    subgraph Gateway_Layer["Backend Gateway & Memory"]
-        FastAPI["FastAPI Backend Server"]
-        Redis[("Redis Store: DB 0")]
-        FastGreeting{"Greeting Check"}
-        FastCache{"Redis Cache Hit?"}
-        FastGreetingResp["Return Canned Greeting"]
-        FastCacheResp["Return Cached Response"]
-        PrepState["Fetch History & Build AgentState"]
-    end
-
-    subgraph Agent_Engine["LangGraph Agentic Execution Engine"]
-        direction TB
-        AgentEntry(["AGENT ENTRY POINT"])
-        Step1["Step 1: Query Rewriter<br/>Resolve Pronouns via Redis History"]
-        Step2{"Step 2: Router<br/>Classify Intent"}
-        BranchSearch["Tool: Document Retrieval<br/>ChromaDB Vector Search"]
-        BranchCalc["Tool: Calculator<br/>simpleeval Sandbox"]
-        BranchList["Tool: Document Catalog<br/>Metadata Inspector"]
-
-        subgraph CRAG_Subsystem["CRAG Retrieval Verification"]
-            Step3Grader{"Step 3: Relevance Grader<br/>Are chunks sufficient?"}
-            Step3Reform["Query Reformulator<br/>Tweak search terms"]
-        end
-
-        Step4["Step 4: Answer Synthesizer<br/>Assemble Context & Citations"]
-
-        subgraph Guard_Subsystem["Faithfulness Verification"]
-            Step5Guard{"Step 5: Hallucination Guard<br/>Are facts grounded?"}
-        end
-
-        AgentExit(["AGENT EXIT POINT"])
-    end
-
-    subgraph Vector_Layer["Vector Storage & Ingestion Pipeline"]
-        Chroma[("ChromaDB: Cosine Vector Store")]
-        EmbedModel["SentenceTransformer: all-MiniLM-L6-v2"]
-        Docling["Docling Ingestion Engine<br/>Memory-safe Page-by-Page Streaming"]
-        RawDocs["PDF / Word / PPT Notes"]
-        EmbedGen["Generate Embeddings"]
-    end
-
-    subgraph Remote_Inference["Remote Inference Plane: Google Colab"]
-        Tunnel["Cloudflare / ngrok Public Tunnel"]
-        Ollama["Ollama Server: Qwen 2.5 7B GPU"]
-    end
-
-    %% Client & Gateway Flow
-    User -->|Submit Question| Frontend
-    Frontend -->|POST /chat| FastAPI
-    FastAPI --> FastGreeting
-
-    FastGreeting -->|Greeting Detected| FastGreetingResp
-    FastGreetingResp --> Frontend
-
-    FastGreeting -->|Not Greeting| FastCache
-    FastCache -->|Cache Hit| FastCacheResp
-    FastCacheResp --> Frontend
-
-    FastCache -->|Cache Miss| PrepState
-    PrepState --> AgentEntry
-
-    %% Agentic Workflow
-    AgentEntry --> Step1
-    Step1 --> Step2
-
-    Step2 -->|search| BranchSearch
-    Step2 -->|calculate| BranchCalc
-    Step2 -->|list_docs| BranchList
-    Step2 -->|direct| Step4
-
-    BranchSearch --> Step3Grader
-    Step3Grader -->|"Poor Chunks (Retry < 1)"| Step3Reform
-    Step3Reform -->|Re-query| BranchSearch
-    Step3Grader -->|Relevant Chunks| Step4
-
-    BranchCalc --> Step4
-    BranchList --> Step4
-
-    Step4 --> Step5Guard
-    Step5Guard -->|"Ungrounded (Retry < 1)"| Step4
-    Step5Guard -->|Grounded or Cap Reached| AgentExit
-
-    %% Egress & Persistence
-    AgentExit --> Persist["Update Redis History & Write Cache"]
-    Persist --> ReturnResponse["Return Answer + Sources + Metadata"]
-    ReturnResponse --> Frontend
-
-    %% Vector Database & Ingestion
-    RawDocs --> Docling
-    Docling --> EmbedGen
-    EmbedGen --> Chroma
-
-    BranchSearch <-->|Generate Query Vector| EmbedModel
-    BranchSearch <-->|"Top-K Chunks"| Chroma
-    BranchList -.->|Inspect File Names| Chroma
-
-    %% Remote LLM Inference Calls
-    Tunnel <--> Ollama
-    Step1 -.->|Context Rewrite Prompt| Tunnel
-    Step2 -.->|Intent Classification Prompt| Tunnel
-    Step3Grader -.->|Relevance Evaluation Prompt| Tunnel
-    Step4 -.->|Answer Generation Prompt| Tunnel
-    Step5Guard -.->|Groundedness Check Prompt| Tunnel
+    Upload -->|Save document record| SQLite[("SQLite<br/>sessions, messages, document records")]
+    Upload -->|Invalidate session cache| Redis[("Redis semantic answer cache")]
+    Agent["Per-session search/list_docs"] <-->|Use this session's collection| Chroma
 ```
 
 ---

@@ -9,17 +9,16 @@ without needing a live Redis server running.
 
 import pytest
 from backend.chat_memory import ChatMemory
+from backend.database import ChatDatabase
 
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def chat_memory(fake_redis_client):
-    """Returns a ChatMemory instance pointing at the flushed fakeredis client."""
-    # We construct ChatMemory and immediately swap its internal redis client
-    # with the flushed fake one.
-    mem = ChatMemory(redis_host="dummy")
+def chat_memory(fake_redis_client, tmp_path):
+    """Returns a ChatMemory instance with isolated SQLite DB and flushed fakeredis."""
+    mem = ChatMemory(redis_host="dummy", db=ChatDatabase(tmp_path / "chat.db"))
     mem.redis = fake_redis_client
     return mem
 

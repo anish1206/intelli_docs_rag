@@ -2,7 +2,7 @@ Here is the updated, comprehensive, and exhaustive `memory.md`. It documents the
 
 ***
 
-# `memory.md` — Intelli Docs Agentic RAG: Architecture & Technical Source of Truth
+# `proj_context.md` — Intelli Docs Agentic RAG: Architecture & Technical Source of Truth
 
 ## Table of Contents
 1. [Project Overview](#1-project-overview)

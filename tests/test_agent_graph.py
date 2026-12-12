@@ -20,14 +20,9 @@ class TestAgentGraph:
         retriever = MagicMock()
         llm = MagicMock()
         
-        # Mock LLM to simulate the router choosing 'calculate'
+        # Mock LLM to simulate the router choosing 'calculate' (calculate -> END)
         llm.invoke.side_effect = [
-            # 1. Router
             MagicMock(content='{"tool": "calculate"}'),
-            # 2. Generate Answer (after calculate tool output is injected)
-            MagicMock(content="The answer is 4"),
-            # 3. Guard
-            MagicMock(content='{"grounded": true}')
         ]
         
         app = build_agentic_rag_graph(retriever, llm)
@@ -41,7 +36,7 @@ class TestAgentGraph:
         
         assert final_state["tool_choice"] == "calculate"
         assert final_state["tool_output"] == "4"
-        assert "The answer is 4" in final_state["final_answer"]
+        assert "4" in final_state["final_answer"]
 
     def test_standard_search_path(self, monkeypatch):
         # Override retry limits to ensure we don't loop infinitely in tests

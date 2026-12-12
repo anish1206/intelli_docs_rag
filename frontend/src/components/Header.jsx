@@ -1,21 +1,46 @@
-import React from 'react';
 import StatusBadge from './StatusBadge';
 
-export default function Header({ status, docCount, onRetryHealth, onToggleSidebar }) {
+export default function Header({
+  status,
+  docCount,
+  onToggleSidebar,
+  onToggleDocsPanel,
+  onOpenSettings,
+  activeProvider,
+  sessionDocCount = 0,
+}) {
   return (
-    <header className="app-header">
-      <div className="header-container">
-        <div className="header-brand">
-          <img
-            src="/Logo maker project - 20 July 2026 at 22.29.12.png"
-            alt="Intelli Docs Logo"
-            className="brand-logo-img"
-          />
-        </div>
-
-        <div className="header-actions">
-          <StatusBadge status={status} docCount={docCount} onRetry={onRetryHealth} />
-        </div>
+    <header className="topbar">
+      <div className="topbar-left">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onToggleSidebar}
+          aria-label="Toggle sessions"
+        >
+          ☰
+        </button>
+        <span className="brand-name">IntelliDocs</span>
+        <span className="brand-tag">Agentic RAG</span>
+      </div>
+      <div className="topbar-right">
+        <StatusBadge status={status} docCount={docCount} />
+        <button
+          type="button"
+          className="docs-toggle-btn"
+          onClick={onOpenSettings}
+          aria-label="Model settings"
+        >
+          {activeProvider ? `Model: ${activeProvider}` : 'Model: .env'}
+        </button>
+        <button
+          type="button"
+          className="docs-toggle-btn"
+          onClick={onToggleDocsPanel}
+          aria-label="Toggle documents panel"
+        >
+          Docs ({sessionDocCount})
+        </button>
       </div>
     </header>
   );

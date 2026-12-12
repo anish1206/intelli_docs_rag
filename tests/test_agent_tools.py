@@ -34,7 +34,7 @@ class TestAgentTools:
         vector_store = MagicMock()
         retriever.vector_store = vector_store
         
-        vector_store.get.return_value = {
+        vector_store.collection.get.return_value = {
             "metadatas": [
                 {"source": "doc1.pdf"},
                 {"source": "doc2.pdf"},

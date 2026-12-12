@@ -1,19 +1,15 @@
-import React from 'react';
-
-export default function StatusBadge({ status, docCount, onRetry }) {
-  let isHealthy = status === 'healthy';
-  let isChecking = status === 'checking';
+export default function StatusBadge({ status, docCount }) {
+  const label =
+    status === 'healthy'
+      ? `${docCount} chunks indexed`
+      : status === 'checking'
+        ? 'Connecting...'
+        : 'Backend offline';
 
   return (
-    <div className="status-badge-container">
-      <div className={`status-pill ${status}`} onClick={onRetry} title="Click to refresh connection">
-        <span className="status-dot"></span>
-        <span className="status-text">
-          {isChecking && 'CONNECTING...'}
-          {isHealthy && `BACKEND READY (${docCount ?? 0} DOCS)`}
-          {status === 'offline' && 'BACKEND OFFLINE'}
-        </span>
-      </div>
+    <div className={`status-pill status-${status}`}>
+      <span className="status-indicator" />
+      <span>{label}</span>
     </div>
   );
 }

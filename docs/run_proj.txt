@@ -1,0 +1,43 @@
+1. Redis Server: Make sure Redis is running on port 6379 (e.g. via Docker docker run -p 6379:6379 redis or your local Redis service on Windows).
+2. Ollama / Remote Tunnel: Check .env to ensure your LLM endpoint (Ollama tunnel or local Ollama) is reachable.
+
+Step-by-Step Commands to Run Everything
+Open two separate terminals in the project root directory: c:\Users\ANISH\OneDrive\Desktop\Projs\inteli_docs_rag.
+
+Terminal 1: Run Backend (FastAPI)
+powershell
+# 1. Activate your virtual environment (if not already activated)
+venv\Scripts\activate
+# 2. Run uvicorn from the ROOT folder with PYTHONPATH set
+$env:PYTHONPATH="."
+uvicorn backend.server:app --reload --port 8000
+The backend will be live at: http://localhost:8000
+API docs & test endpoint: http://localhost:8000/docs
+
+Terminal 2: Run Frontend (React + Vite)
+powershell
+# Navigate to the frontend directory
+cd frontend
+# Install dependencies (only required on first setup)
+npm install
+# Start the Vite development server
+npm run dev
+The frontend UI will be live at: http://localhost:5173
+
+Testing Other Key Features
+1. Ingest/Rebuild Vector Store (ChromaDB)
+Make sure your documents are in data/ and run from the root directory:
+
+powershell
+# Wipe and rebuild all document embeddings
+python rebuild_vector_store.py
+# Or append new documents without wiping
+python rebuild_vector_store.py --keep-existing
+2. Run Automated Test Suite (39 Tests Offline)
+powershell
+venv\Scripts\pytest.exe tests/
+3. Test Agent Flow via CLI (End-to-End Verification)
+With the backend running in Terminal 1, run:
+
+powershell
+python eval/test_agent.py --base-url http://localhost:8000

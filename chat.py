@@ -31,14 +31,9 @@ sys.path.insert(0, str(PROJECT_ROOT))
 # ---------------------------------------------------------------------------
 # Load .env before anything that might need API keys
 # ---------------------------------------------------------------------------
-from rag.pipeline import EmbeddingManager, RAGRetriever, VectorStore, ask, load_env
+from rag.pipeline import EmbeddingManager, RAGRetriever, VectorStore, ask, build_llm, load_env
 from rag.config import (
     COLLECTION_NAME,
-    GEMINI_MODEL,
-    GEMINI_TEMPERATURE,
-    OLLAMA_BASE_URL,
-    OLLAMA_MODEL,
-    OLLAMA_TEMPERATURE,
     TOP_K,
     VECTOR_STORE_DIR,
 )
@@ -52,42 +47,6 @@ logging.basicConfig(
     level=logging.WARNING,          # keep the chat REPL clean
     format="%(levelname)s: %(message)s",
 )
-
-# ---------------------------------------------------------------------------
-# LLM factory
-# ---------------------------------------------------------------------------
-
-def _build_gemini():
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise EnvironmentError(
-            "GEMINI_API_KEY is not set. Add it to your .env or set the env var."
-        )
-    from langchain_google_genai import ChatGoogleGenerativeAI
-    return ChatGoogleGenerativeAI(
-        model=GEMINI_MODEL,
-        temperature=GEMINI_TEMPERATURE,
-        api_key=api_key,
-    )
-
-
-def _build_ollama():
-    from langchain_ollama import ChatOllama
-    return ChatOllama(
-        model=OLLAMA_MODEL,
-        base_url=OLLAMA_BASE_URL,
-        temperature=OLLAMA_TEMPERATURE,
-    )
-
-
-def build_llm():
-    backend = os.getenv("LLM_BACKEND", "gemini").lower()
-    if backend == "ollama":
-        print(f"[chat] Using Ollama backend: {OLLAMA_MODEL} @ {OLLAMA_BASE_URL}")
-        return _build_ollama()
-    print(f"[chat] Using Gemini backend: {GEMINI_MODEL}")
-    return _build_gemini()
-
 
 # ---------------------------------------------------------------------------
 # Bootstrap RAG pipeline (once)

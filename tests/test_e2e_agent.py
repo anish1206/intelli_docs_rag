@@ -57,13 +57,9 @@ class TestE2EAgentWorkflows:
 
         # LLM sequence:
         # 1. Rewriter node (skipped/passthrough since history is empty or returns query)
-        # 2. Router node -> calculate
-        # 3. Generator node -> Final Answer using tool output
-        # 4. Guard node -> grounded
+        # 2. Router node -> calculate (calculate -> END)
         llm.invoke.side_effect = [
             MagicMock(content='{"tool": "calculate"}'),
-            MagicMock(content="The result of 15 * 8 + 3 is 123."),
-            MagicMock(content='{"grounded": true}')
         ]
 
         app = build_agentic_rag_graph(retriever, llm)
@@ -82,20 +78,15 @@ class TestE2EAgentWorkflows:
     def test_tool_execution_list_notes(self):
         """Verify document listing queries route to list_docs tool and return filenames."""
         retriever = MagicMock()
-        # Mock retriever vector_store.get behavior
-        retriever.vector_store.get.return_value = {
+        # Mock retriever vector_store.collection.get behavior
+        retriever.vector_store.collection.get.return_value = {
             "metadatas": [{"source": "lecture1.pdf"}, {"source": "syllabus.md"}]
         }
 
         llm = MagicMock()
-        # LLM sequence:
-        # 1. Router node -> list_docs
-        # 2. Generator node -> Final Answer summarizing available notes
-        # 3. Guard node -> grounded
+        # LLM sequence: Router node -> list_docs (list_docs -> END)
         llm.invoke.side_effect = [
             MagicMock(content='{"tool": "list_docs"}'),
-            MagicMock(content="Available documents: lecture1.pdf, syllabus.md"),
-            MagicMock(content='{"grounded": true}')
         ]
 
         app = build_agentic_rag_graph(retriever, llm)
